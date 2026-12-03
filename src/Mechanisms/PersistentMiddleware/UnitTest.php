@@ -309,6 +309,27 @@ class UnitTest extends \LegacyTests\Unit\TestCase
         $this->assertSame(0, ProtectedActionComponent::$calls);
     }
 
+    public function test_persistent_middleware_registered_by_alias_runs_again_on_subsequent_requests()
+    {
+        ProtectedActionMiddleware::$allowed = true;
+        ProtectedActionComponent::$calls = 0;
+
+        app('router')->aliasMiddleware('protected.alias', ProtectedActionMiddleware::class);
+        Livewire::component('protected-action-component', ProtectedActionComponent::class);
+        Livewire::addPersistentMiddleware('protected.alias');
+
+        Route::middleware('protected.alias')
+            ->get('/protected-by-alias', static fn () => Blade::render('<livewire:protected-action-component />'));
+
+        $response = $this->get('http://localhost/protected-by-alias')->assertSuccessful();
+        $snapshot = Utils::extractAttributeDataFromHtml($response->getContent(), 'wire:snapshot');
+
+        ProtectedActionMiddleware::$allowed = false;
+
+        $this->updateComponent('localhost', $snapshot)->assertForbidden();
+        $this->assertSame(0, ProtectedActionComponent::$calls);
+    }
+
     public function test_it_allows_an_update_on_the_original_host_when_access_is_allowed()
     {
         $snapshot = $this->renderProtectedComponent('app.example.test');

@@ -226,7 +226,13 @@ class PersistentMiddleware extends Mechanism
     {
         $middleware = collect($middleware);
 
-        $persistentMiddleware = collect(app(PersistentMiddleware::class)->getPersistentMiddleware());
+        $aliases = app('router')->getMiddleware();
+
+        // Route middleware is gathered as class names, so resolve any aliases to match against them
+        $persistentMiddleware = collect(app(PersistentMiddleware::class)->getPersistentMiddleware())
+            ->map(fn ($middleware) => is_string($middleware) && is_string($aliases[$middleware] ?? null)
+                ? $aliases[$middleware]
+                : $middleware);
 
         return $middleware
             ->filter(function ($value, $key) use ($persistentMiddleware) {
